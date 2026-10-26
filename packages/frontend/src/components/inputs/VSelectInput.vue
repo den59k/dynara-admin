@@ -6,9 +6,10 @@
       :class="{ open }"
       tabindex="0"
       @click="onControlClick"
-      @keydown.enter.prevent="onControlClick"
-      @keydown.down.prevent="onControlClick"
+      @keydown.enter.prevent="openDropdown"
+      @keydown.down.prevent="openDropdown"
       @keydown.esc="close"
+      @wheel.passive="close"
     >
       <!-- When open the control itself becomes the search box (combobox style). -->
       <input
@@ -36,6 +37,7 @@
       <div
         v-if="open"
         class="v-select-input__scrim"
+        :style="scrimStyle"
         @pointerdown="close"
         @wheel.prevent="close"
         @contextmenu.prevent="close"
@@ -225,10 +227,23 @@ const resolveSelectedLabel = async () => {
 // container). Recomputed on open; scrolling/resizing closes the dropdown, so a
 // single measurement is enough. ---
 const dropdownStyle = ref<CSSProperties>({})
+const scrimStyle = ref<CSSProperties>({})
 const positionDropdown = () => {
   const el = rootRef.value
   if (!el) return
   const r = el.getBoundingClientRect()
+
+  // The scrim catches presses outside the dropdown, but not over the control: a
+  // hole there keeps the search box a live text field — a text cursor, a click
+  // that places the caret, focus back after it was lost. (z-index can't lift the
+  // control above the scrim instead: inside a dialog it is confined to the
+  // dialog's own layer.)
+  const { left, top, right, bottom } = r
+  scrimStyle.value = {
+    clipPath: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, `
+      + `${left}px ${top}px, ${right}px ${top}px, ${right}px ${bottom}px, ${left}px ${bottom}px, ${left}px ${top}px)`,
+  }
+
   const GAP = 4
   const MAX_H = 264
   const MIN_W = 180
@@ -249,7 +264,7 @@ const positionDropdown = () => {
 }
 
 // --- Interactions ---
-const onControlClick = () => {
+const openDropdown = () => {
   if (open.value) return
   open.value = true
   if (props.reference && loadedOptions.value.length === 0) loadOptions()
@@ -261,9 +276,13 @@ const close = () => {
   search.value = ''
 }
 
+// A click on the control's own chrome — the arrow, the padding; the search box
+// stops its clicks — opens the dropdown, or closes it when it is open.
+const onControlClick = () => (open.value ? close() : openDropdown())
+
 // Lets an embedding control open the dropdown from its own chrome — the chips
 // input opens the picker when the empty area of its box is clicked.
-defineExpose({ openDropdown: onControlClick })
+defineExpose({ openDropdown })
 
 const select = (value: any, option: SelectOption | null = null) => {
   model.value = value
