@@ -2,8 +2,34 @@
 // .vue SFC so they can be unit-tested directly.
 
 import { fileNameOf } from './fileValue'
+import { display } from './display'
 
 export type ColumnType = "text" | "boolean" | "date" | "badge" | "image" | "money"
+
+// Intl formatters in the panel's locale and zone, built once per key: creating
+// one costs ~10 µs, using one well under 1 µs — per cell, that is the table.
+const formats = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat>()
+
+const cachedFormat = <F extends Intl.DateTimeFormat | Intl.NumberFormat>(key: string, make: () => F): F => {
+  const k = `${display.locale}|${display.tz}|${key}`
+  let f = formats.get(k)
+  if (!f) {
+    f = make()
+    formats.set(k, f)
+  }
+  return f as F
+}
+
+// The same parts `toLocaleString()` / `toLocaleDateString()` show.
+const dateFormat = (withTime: boolean) => cachedFormat(`date|${withTime}`, () =>
+  new Intl.DateTimeFormat(display.locale ?? undefined, {
+    timeZone: display.tz ?? undefined,
+    year: 'numeric', month: 'numeric', day: 'numeric',
+    ...(withTime ? { hour: 'numeric', minute: 'numeric', second: 'numeric' } : {}),
+  }))
+
+const numberFormat = (currency?: string) => cachedFormat(`number|${currency ?? ''}`, () =>
+  new Intl.NumberFormat(display.locale ?? undefined, currency ? { style: 'currency', currency } : {}))
 
 export type FormatColumn = {
   type?: ColumnType
@@ -44,14 +70,12 @@ export const formatValue = (value: any, col: FormatColumn): string => {
   if (col.type === 'date') {
     const date = value instanceof Date ? value : new Date(typeof value === 'number' ? value : String(value))
     if (isNaN(date.getTime())) return String(value)
-    return col.format === 'datetime' ? date.toLocaleString() : date.toLocaleDateString()
+    return dateFormat(col.format === 'datetime').format(date)
   }
   if (col.type === 'money') {
     const num = Number(value)
     if (isNaN(num)) return String(value)
-    return col.currency
-      ? new Intl.NumberFormat(undefined, { style: 'currency', currency: col.currency }).format(num)
-      : num.toLocaleString()
+    return numberFormat(col.currency).format(num)
   }
   return String(value)
 }

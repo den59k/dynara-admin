@@ -52,6 +52,7 @@ export const installFrontendRoutes = async (state: PanelState, routesRaw: Record
     `window.__DYNARA_API_BASE__=${JSON.stringify(apiBase)}`,
     `window.__DYNARA_TITLE__=${JSON.stringify(state.title)}`,
     `window.__DYNARA_LOCALE__=${JSON.stringify(state.locale)}`,
+    `window.__DYNARA_TZ__=${JSON.stringify(state.tz)}`,
   ]
 
   // Icons are named by string in page/action/widget config and resolved here

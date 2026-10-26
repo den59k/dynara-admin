@@ -6,6 +6,13 @@ import './styles/typography.css'
 import { router } from './router'
 import { createDialogSystem } from './components/VDialogProvider.vue'
 import { createToastSystem } from './components/VToastProvider.vue'
+import { configureDisplay } from './utils/display'
+
+// Before anything renders: every date, number and template column reads these.
+configureDisplay({
+  locale: (window as any).__DYNARA_LOCALE__ ?? null,
+  tz: (window as any).__DYNARA_TZ__ ?? null,
+})
 
 // iOS Safari zooms into any focused field whose font-size is below 16px.
 // `maximum-scale=1` stops that while iOS still lets the user pinch-zoom; on

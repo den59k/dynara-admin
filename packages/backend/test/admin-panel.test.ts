@@ -1143,8 +1143,8 @@ describe("admin panel — the served page", () => {
   // The panel installs its UI routes into the raw Bun route map (Bun serves
   // those directly), so they are read from there — `inject` only walks dynara's
   // own table. The first inject is what settles the plugin's registration.
-  const serve = async (title?: string) => {
-    const admin = createAdminPanel(title ? { title } : {})
+  const serve = async (options: string | Parameters<typeof createAdminPanel>[0] = {}) => {
+    const admin = createAdminPanel(typeof options === "string" ? { title: options } : options)
     admin.createPage({ title: "Users", path: "users" }).data(async () => [])
     const app = new Router()
     app.register(admin)
@@ -1167,6 +1167,33 @@ describe("admin panel — the served page", () => {
     const html = await serve('Acme & Co <script>alert(1)</script>')
     expect(html).toContain("<title>Acme &amp; Co &lt;script&gt;alert(1)&lt;/script&gt;</title>")
     expect(html).not.toContain("<title>Acme & Co <script>")
+  })
+
+  it("hands the panel's time zone to the frontend", async () => {
+    expect(await serve({ tz: "Europe/Moscow" })).toContain('window.__DYNARA_TZ__="Europe/Moscow"')
+  })
+
+  it("leaves dates to the browser's zone when no tz is set", async () => {
+    expect(await serve()).toContain("window.__DYNARA_TZ__=null")
+  })
+
+  // An unset locale stays null rather than "en": the UI still falls back to
+  // English, but dates and numbers keep the browser's own regional format.
+  it("hands the locale over only when one is set", async () => {
+    expect(await serve({ locale: "ru" })).toContain('window.__DYNARA_LOCALE__="ru"')
+    expect(await serve()).toContain("window.__DYNARA_LOCALE__=null")
+  })
+})
+
+describe("admin panel — time zone option", () => {
+  it("accepts UTC and IANA names", () => {
+    expect(() => createAdminPanel({ tz: "UTC" })).not.toThrow()
+    expect(() => createAdminPanel({ tz: "America/New_York" })).not.toThrow()
+  })
+
+  // At startup, not in an administrator's browser after deploy.
+  it("rejects an unknown zone when the panel is created, naming it", () => {
+    expect(() => createAdminPanel({ tz: "Mars/Base" })).toThrow(/Mars\/Base/)
   })
 })
 

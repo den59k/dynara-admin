@@ -1,7 +1,11 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, afterEach } from "vitest"
 import { mount } from "@vue/test-utils"
 import { formatValue, badgeColor, resolveColor, isEmptyValue } from "../src/utils/formatCell"
+import { configureDisplay } from "../src/utils/display"
 import VTable from "../src/components/VTable.vue"
+
+// Intl separates groups and the currency sign with no-break spaces.
+const spaced = (s: string) => s.replace(/\s/g, " ")
 
 describe("formatValue", () => {
   it("stringifies plain values", () => {
@@ -44,6 +48,71 @@ describe("formatValue", () => {
 
   it("passes an unparseable date through unchanged", () => {
     expect(formatValue("not-a-date", { type: "date" })).toBe("not-a-date")
+  })
+})
+
+// The panel's `locale` and `tz` (injected by the backend, applied by main.ts).
+describe("locale and time zone", () => {
+  // 15 March 21:30 UTC — already 16 March in Moscow.
+  const ms = Date.UTC(2024, 2, 15, 21, 30)
+
+  afterEach(() => configureDisplay({ locale: null, tz: null }))
+
+  it("formats dates in the panel's locale and zone", () => {
+    configureDisplay({ locale: "ru", tz: "Europe/Moscow" })
+    expect(formatValue(ms, { type: "date", format: "datetime" })).toBe("16.03.2024, 00:30:00")
+    expect(formatValue(ms, { type: "date" })).toBe("16.03.2024")
+  })
+
+  it("formats an English panel's dates the English way", () => {
+    configureDisplay({ locale: "en", tz: "UTC" })
+    expect(formatValue(ms, { type: "date", format: "datetime" })).toBe("3/15/2024, 9:30:00 PM")
+  })
+
+  it("keeps the browser's own date format when the panel sets no locale", () => {
+    configureDisplay({ locale: null, tz: "UTC" })
+    expect(formatValue(ms, { type: "date", format: "datetime" }))
+      .toBe(new Date(ms).toLocaleString(undefined, { timeZone: "UTC" }))
+  })
+
+  it("formats money in the panel's locale", () => {
+    configureDisplay({ locale: "ru", tz: null })
+    expect(spaced(formatValue(800, { type: "money", currency: "RUB" }))).toBe("800,00 ₽")
+    expect(spaced(formatValue(1000000, { type: "money" }))).toBe("1 000 000")
+  })
+
+  it("applies them to template columns too", () => {
+    configureDisplay({ locale: "ru", tz: "Europe/Moscow" })
+    const columns = [{ title: "When", template: '{date(ts, "D MMMM, HH:mm")} · {currency(p, RUB)}' }]
+    const wrapper = mount(VTable as any, { props: { data: [{ ts: ms, p: 800 }], columns } })
+    expect(spaced(wrapper.find(".v-table__text").text())).toBe("16 марта, 00:30 · 800,00 ₽")
+  })
+})
+
+// A field column may carry a template: the template is what shows, the field is
+// what it sorts by and what decides an empty cell.
+describe("field column with a template", () => {
+  const columns = [{ title: "When", field: "ts", sortable: true, template: "{date(ts, DD.MM.YYYY)}" }]
+
+  afterEach(() => configureDisplay({ locale: null, tz: null }))
+
+  it("shows the template", () => {
+    configureDisplay({ locale: null, tz: "UTC" })
+    const wrapper = mount(VTable as any, { props: { data: [{ ts: Date.UTC(2024, 2, 15, 21, 30) }], columns } })
+    expect(wrapper.find(".v-table__text").text()).toBe("15.03.2024")
+  })
+
+  it("sorts by the field", async () => {
+    const wrapper = mount(VTable as any, { props: { data: [{ ts: 0 }], columns } })
+    const header = wrapper.find(".v-table__sortable")
+    expect(header.exists()).toBe(true)
+    await header.trigger("click")
+    expect(wrapper.emitted("update:sort")?.[0]).toEqual([{ field: "ts", dir: "asc" }])
+  })
+
+  it("shows the placeholder when the field is empty", () => {
+    const wrapper = mount(VTable as any, { props: { data: [{ ts: null }], columns } })
+    expect(wrapper.find(".v-table__empty").exists()).toBe(true)
   })
 })
 

@@ -48,6 +48,21 @@ for await (const routeFile of adminPages.scan({ cwd: join(__dirname, "routes-adm
 app.register(adminPanel)
 ```
 
+### Panel options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `basePath` | `"/admin"` | Where the UI is mounted. The API is served under `"/api" + basePath`. |
+| `title` | `"Dynara Admin"` | Shown in the sidebar and the browser tab. |
+| `locale` | — | UI language (`"en"` or `"ru"`): the built-in strings, and the dates and numbers in tables and templates. Unset — an English UI, with dates and numbers in the browser's own format. |
+| `tz` | — | Time zone dates are shown and entered in: `"UTC"` or an IANA name such as `"Europe/Moscow"`. Unset — the zone of the browser viewing the panel. An unknown zone throws when the panel is created. |
+
+```typescript
+const adminPanel = createAdminPanel({ title: "Studio", locale: "ru", tz: "Europe/Moscow" })
+```
+
+With `tz` set, every date in the panel — date columns, templates, date-time form fields — reads one clock, wherever the panel is opened from.
+
 ## Authentication
 
 Register an auth method by describing the login form fields and providing the login / per-request logic. Throw an `HTTPError` to reject a request.
@@ -148,8 +163,8 @@ The page builder is a fluent chain returned by `admin.createPage(...)`.
 
 | Column kind | Required field | Description |
 | --- | --- | --- |
-| Field | `field` | Renders the value of `field` from the row object. |
-| Template | `template` | String with `{field}` placeholders, e.g. `"{id} - {name}"` (powered by [`itomori`](https://github.com/den59k/itomori)). |
+| Field | `field` | Renders the value of `field` — as is, through a `type` hint, or through a `template`. |
+| Template | `template` | A string with `{field}` placeholders and formatters, e.g. `"{id} - {name}"` (powered by [`itomori`](https://github.com/den59k/itomori)). |
 | Action | `onClick` | Button column (set `icon` and/or `text`); only available after `.primaryKey()`. Receives the row's primary key. |
 
 ```typescript
@@ -157,11 +172,42 @@ The page builder is a fluent chain returned by `admin.createPage(...)`.
   { title: "ID", field: "id", width: 60 },
   { title: "Name", field: "name" },
   { title: "Label", template: "{id} - {name}" },
+  { title: "Created", field: "createdAt", sortable: true, template: '{date(createdAt, "DD.MM.YYYY HH:mm")}' },
   { title: "", onClick: (id) => console.log(id), icon: "edit" }
 ])
 ```
 
 > **Note:** `.table()` expects an array, not an object map. Passing the old `{ id: { ... } }` object form makes the frontend throw `columns.map is not a function`.
+
+**Return raw values from `.data()` and let the column decide how they look** — dates as `Date` or epoch millis, money as numbers, statuses as their codes. The server sorts and filters by the real value (`"27 March, 18:00"` would sort as text, not as time), the panel's `locale` and `tz` apply in one place, and `.data()` stays plain.
+
+A field column's `type` hint renders the value as more than text (an empty value always shows a muted `—`):
+
+| `type` | Extra fields | Renders as |
+| --- | --- | --- |
+| `boolean` | — | A green ✓ (truthy) or muted ✗ (falsy) |
+| `date` | `format?: "date" \| "datetime"` | Date (default) or date-time, in the panel's `locale` and `tz` |
+| `badge` | `colors?: Record<value, color>` | A colored pill; `color` is a palette name or any CSS color |
+| `image` | — | A small thumbnail from the value |
+| `money` | `currency?: string` | A number in the panel's `locale`, with the currency sign when set |
+
+A **template** says exactly how a value reads. Dates, month names, numbers and currency follow the panel's `locale` and `tz`:
+
+| To show | Write |
+| --- | --- |
+| A date your way | `{date(createdAt, "D MMMM, HH:mm")}` → `5 марта, 18:07` (with `locale: "ru"`) |
+| Money | `type: "money", currency: "RUB"`, or `{currency(price, RUB)}` |
+| A number with fixed decimals | `{number(rating, 1)}` |
+| Several fields in one cell | `"{user.name} · {user.phone}"` (dot paths reach nested objects) |
+| A dash for an empty value | `{phone ?? "—"}` |
+| A list | `{join(tags, ", ")}`, or per element `{join(items, "{title} × {qty}")}` |
+| Long text, cut | `{truncate(body, 80)}` |
+
+Date tokens: `YYYY`, `MMMM` / `MMM` (month name, long / short), `MM`, `DD`, `D` (no leading zero), `HH`, `mm`, `ss`; a third argument names another zone — `{date(createdAt, HH:mm, UTC)}`. All formatters are described in [itomori's README](https://github.com/den59k/itomori).
+
+A template on a **field** column (like "Created" above) replaces how the value is shown, while the field stays what the column sorts by — a formatted date keeps its sorting. The cell shows `—` when the field is empty.
+
+Compute a value on the server — in `.data()`, returned as its own field — only when a template can't express it: it follows business rules (a status derived from several fields and the clock), needs data the row doesn't carry, or needs a condition (templates have no `if`, by design).
 
 ### Field options
 
@@ -299,7 +345,9 @@ In the table, `{ field: "avatar", type: "image" }` renders the value's `previewS
 
 #### Dates
 
-Declare a date field with dynara's native `date` type (`"date"`, `"date?"`, or `"date??"`). dynara validates the incoming value and **decodes it into a JS `Date`** before your `createForm` / `updateForm` handler runs, so no manual conversion is needed. On the wire the picker sends `"YYYY-MM-DD"` (or a full ISO string), and an untouched edit form resends whatever your `item()` returned — a `Date`, ISO string, or epoch-millis number are all accepted. Add `format: "datetime"` (`{ type: "date??", format: "datetime" }`) to get a date+time picker.
+Declare a date field with dynara's native `date` type (`"date"`, `"date?"`, or `"date??"`). dynara validates the incoming value and **decodes it into a JS `Date`** before your `createForm` / `updateForm` handler runs, so no manual conversion is needed. On the wire the picker sends `"YYYY-MM-DD"`, and an untouched edit form resends whatever your `item()` returned — a `Date`, ISO string, or epoch-millis number are all accepted.
+
+Add `format: "datetime"` (`{ type: "date??", format: "datetime" }`) to get a date+time picker. It shows a stored instant as the wall time of the panel's `tz` (or the browser's zone) and sends what was typed with that zone's offset — `"2026-10-27T18:00+03:00"` — so the handler's `Date` is the moment that was meant, whatever the server's own zone.
 
 > Requires `dynara ^0.0.3` and `compact-json-schema ^0.1.6`. Plain-string date fields with `format: "date"` are still honored by the frontend for older setups, but the native type is preferred.
 

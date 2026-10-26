@@ -37,12 +37,23 @@ export const createAdminPanel = <User = unknown>(options: CreateAdminPanelOption
   // generic) panel surface on every registration.
   const plugins: [(app: any, ...options: any[]) => void | Promise<void>, any[]][] = []
 
+  // Checked here, at startup — an unknown zone would otherwise surface only in
+  // an administrator's browser.
+  if (options.tz != null) {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: options.tz })
+    } catch {
+      throw new Error(`createAdminPanel: unknown time zone "${options.tz}" — use "UTC" or an IANA name such as "Europe/Moscow"`)
+    }
+  }
+
   const uiBase = normalizeBasePath(options.basePath ?? "/admin")
   const state: PanelState = {
     uiBase,
     apiBase: "/api" + uiBase,
     title: options.title ?? "Dynara Admin",
-    locale: options.locale ?? "en",
+    locale: options.locale ?? null,
+    tz: options.tz ?? null,
     isProduction: typeof __PRODUCTION__ !== "undefined" && __PRODUCTION__,
     pages: [],
     dashboardWidgets: [],

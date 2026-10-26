@@ -23,7 +23,7 @@
     },
     "packages/backend": {
       "name": "dynara-admin",
-      "version": "0.2.0",
+      "version": "0.3.3",
       "devDependencies": {
         "@sinclair/typebox": "^0.34.37",
         "bunup": "^0.16.31",
@@ -59,7 +59,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@vueuse/core": "^14.0.0",
-        "itomori": "^0.1.0",
+        "itomori": "^0.1.3",
         "vue-router": "^4.6.3",
         "vuesix": "^1.0.48",
       },
@@ -572,7 +572,7 @@
 
     "isexe": ["isexe@2.0.0", "", {}, "sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw=="],
 
-    "itomori": ["itomori@0.1.1", "", {}, "sha512-pZ+PQtIu3ycpZ9iUjcmLyOxFfpVflHKEqzrgIqPa+xd+lOOzKL2PZMIXJPnOR4pLSije6Q3XffARzXeJ1Bed/g=="],
+    "itomori": ["itomori@0.1.3", "", {}, "sha512-pbamiMLwNbOStgYKqYsbnpbW46qbeZuynXnJlRb2WY/p2IRVXYdIKqQFdz5d6xMJ7JBfmgZjj4V88bDAK9vjqg=="],
 
     "jackspeak": ["jackspeak@3.4.3", "", { "dependencies": { "@isaacs/cliui": "^8.0.2" }, "optionalDependencies": { "@pkgjs/parseargs": "^0.11.0" } }, "sha512-OGlZQpz2yfahA/Rd1Y8Cd9SIEsqvXkLVoSw/cgwhnhFMDbsQFeZYoJJ7bIZBS9BcamUW96asq/npPWugM+RQBw=="],
 

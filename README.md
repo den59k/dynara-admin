@@ -90,11 +90,22 @@ The admin panel is available at `http://localhost:3000/admin`.
 |---|---|---|
 | `basePath` | `"/admin"` | Where the UI is mounted. The API is served under `"/api" + basePath` (e.g. `basePath: "/panel"` → UI at `/panel`, API at `/api/panel`). |
 | `title` | `"Dynara Admin"` | Shown in the sidebar and page title. |
-| `locale` | `"en"` | UI language (`"en"` or `"ru"`); localizes the built-in panel strings. |
+| `locale` | — | UI language (`"en"` or `"ru"`): localizes the built-in panel strings, and the dates and numbers in tables and templates. Unset — an English UI, with dates and numbers in the browser's own format. |
+| `tz` | — | Time zone dates are shown and entered in: `"UTC"` or an IANA name such as `"Europe/Moscow"`. Unset — the zone of the browser viewing the panel. An unknown zone throws when the panel is created. |
 
 ```typescript
 const adminPanel = createAdminPanel({ basePath: "/panel", title: "Acme Admin" });
 // UI: http://localhost:3000/panel   API: http://localhost:3000/api/panel
+```
+
+With `tz` set, every date in the panel — date columns, templates, date-time form
+fields — reads one clock, wherever the panel is opened from. A date-time field
+shows a stored instant as that zone's wall time and sends what was typed with the
+zone's offset (`"2026-10-27T18:00+03:00"`), so the handler's `Date` is the moment
+that was meant whatever the server's own zone. Date-only fields stay calendar days.
+
+```typescript
+createAdminPanel({ title: "Studio", locale: "ru", tz: "Europe/Moscow" });
 ```
 
 ---
@@ -441,10 +452,17 @@ adminPanel
 
 Pass an array of column descriptors to `.table()`. Each column must have a `title` and optionally a `width` (pixels or `"Nfr"` fraction).
 
+**Return raw values from `.data()` and let the column decide how they look** —
+dates as `Date` or epoch millis, money as numbers, statuses as their codes. The
+server sorts and filters by the real value (`"27 March, 18:00"` would sort as
+text, not as time), the panel's `locale` and `tz` apply in one place, and `.data()`
+stays plain. Format on the server only what a template can't express — see
+[When to format on the server](#when-to-format-on-the-server).
+
 | Column kind | Required fields | Description |
 |---|---|---|
-| Field | `field` | Renders the value of `field` from the row object |
-| Template | `template` | String with `{field}` placeholders, e.g. `"{id} - {name}"` (powered by [`itomori`](https://github.com/den59k/itomori)) |
+| Field | `field` | Renders the value of `field` — as is, through a `type` hint, or through a `template` |
+| Template | `template` | A string with `{field}` placeholders and formatters — see [Templates](#templates) |
 | Action | `onClick` | Button column (icon or text label); only available after `.primaryKey()` |
 
 > **Note:** `.table()` expects an array, not an object map. Passing the old `{ id: { ... } }` object form makes the frontend throw `columns.map is not a function`.
@@ -469,6 +487,46 @@ A field column can carry a `type` hint so the value renders as more than raw tex
 | `badge` | `colors?: Record<value, color>` | A colored pill; `color` is a name (`red`, `green`, `blue`, `yellow`, `orange`, `purple`, `gray`) or any CSS color / hex |
 | `image` | — | A small rounded thumbnail from the value URL |
 | `money` | `currency?: string` | `Intl`-formatted number (with the currency symbol when set) |
+
+`date` and `money` follow the panel's `locale` and `tz`.
+
+#### Templates
+
+A template is compiled once and rendered per row by
+[`itomori`](https://github.com/den59k/itomori). Dates, month names, numbers and
+currency follow the panel's `locale` and `tz`.
+
+| To show | Write |
+|---|---|
+| A date your way | `{date(createdAt, "D MMMM, HH:mm")}` → `5 марта, 18:07` (with `locale: "ru"`) |
+| Money | `type: "money", currency: "RUB"`, or `{currency(price, RUB)}` |
+| A number with fixed decimals | `{number(rating, 1)}` |
+| Several fields in one cell | `"{user.name} · {user.phone}"` (dot paths reach nested objects) |
+| A dash for an empty value | `{phone ?? "—"}` |
+| A list | `{join(tags, ", ")}`, or per element `{join(items, "{title} × {qty}")}` |
+| Long text, cut | `{truncate(body, 80)}` |
+| A status | `type: "badge"` with `colors` |
+
+Date tokens: `YYYY`, `MMMM` / `MMM` (month name, long / short), `MM`, `DD`, `D`
+(no leading zero), `HH`, `mm`, `ss`. A third argument names another zone:
+`{date(createdAt, HH:mm, UTC)}`. All formatters — `date`, `number`, `currency`,
+`round`, `upper`, `lower`, `truncate`, `relative` — are described in itomori's README.
+
+A template on a **field** column replaces how the value is shown, while the field
+stays what the column sorts by — so a formatted date keeps its sorting. The cell
+shows `—` when the field is empty:
+
+```typescript
+{ title: "Created", field: "createdAt", sortable: true, template: '{date(createdAt, "DD.MM.YYYY HH:mm")}' }
+```
+
+#### When to format on the server
+
+Compute a value in `.data()` and return it as its own field only when:
+
+- it follows business rules — a status derived from several fields and the clock;
+- it needs data the row doesn't carry;
+- it needs a condition: templates have no `if`, by design.
 
 ---
 

@@ -375,7 +375,11 @@ export type PanelState = {
   uiBase: string          // e.g. "/admin"
   apiBase: string         // e.g. "/api/admin"
   title: string
-  locale: string
+  // null — not set: the UI falls back to English, dates and numbers to the
+  // browser's own format.
+  locale: string | null
+  // IANA zone dates are shown and entered in; null — the browser's own.
+  tz: string | null
   isProduction: boolean
   pages: PageEntry[]
   dashboardWidgets: DashboardWidgetEntry[]
@@ -394,8 +398,12 @@ export type CreateAdminPanelOptions = {
   basePath?: string
   // Shown in the sidebar / document title.
   title?: string
-  // UI language. Default "en".
+  // UI language, and the locale dates and numbers are formatted in. Unset — an
+  // English UI, with dates and numbers in the browser's own format.
   locale?: "en" | "ru"
+  // Time zone dates are shown and entered in: "UTC" or an IANA name such as
+  // "Europe/Moscow". Default — the zone of the browser viewing the panel.
+  tz?: string
 }
 
 export type CreatePageOptions<User = unknown> = {
@@ -461,6 +469,9 @@ export type FieldColumn<T> = ColumnBase & {
   format?: "date" | "datetime"
   currency?: string
   colors?: Record<string, string>
+  // Shown instead of the value, as in a template column; `field` stays the sort
+  // key and decides when the cell is empty.
+  template?: string
 }
 
 export type TemplateColumn<T> = ColumnBase & {

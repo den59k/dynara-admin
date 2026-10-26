@@ -72,6 +72,7 @@
               +{{ imageSrcs(item, col).length - IMAGE_CELL_LIMIT }}
             </span>
           </template>
+          <span v-else-if="col.template" class="v-table__text">{{ getTemplateRenderer(col.template)(item as any) }}</span>
           <span v-else class="v-table__text">{{ formatValue(cellValue(item, col), col) }}</span>
         </div>
         <div v-else-if="isTemplateColumn(col)">
@@ -253,6 +254,9 @@ export type FieldColumn<T> = ColumnBase & {
   format?: "date" | "datetime"
   currency?: string
   colors?: Record<string, string>
+  // Shown instead of the value, as in a template column; `field` stays the sort
+  // key and decides when the cell is empty.
+  template?: string
 }
 
 export type TemplateColumn<T> = ColumnBase & {
