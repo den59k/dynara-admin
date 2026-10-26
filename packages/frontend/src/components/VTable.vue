@@ -54,7 +54,7 @@
               :key="String(v)"
               class="v-table__badge"
               :style="badgeStyle(v, col)"
-            >{{ v }}</span>
+            >{{ labelOf(v, col) }}</span>
           </template>
           <!-- The value is a bare src, an upload field's structure (whose
                `previewSrc` is exactly what a cell wants), or a gallery's array
@@ -98,7 +98,7 @@ import { compileTemplate } from 'itomori'
 import VIcon from './VIcon.vue'
 import VButton from './VButton.vue'
 import VMenu, { type MenuItem } from './VMenu.vue'
-import { badgeColor, formatValue } from '../utils/formatCell'
+import { badgeColor, formatValue, labelOf } from '../utils/formatCell'
 import { previewSrcOf } from '../utils/fileValue'
 
 const props = defineProps<{
@@ -254,6 +254,8 @@ export type FieldColumn<T> = ColumnBase & {
   format?: "date" | "datetime"
   currency?: string
   colors?: Record<string, string>
+  // Text shown for a value, keyed like `colors`; a value without one shows as is.
+  labels?: Record<string, string>
   // Shown instead of the value, as in a template column; `field` stays the sort
   // key and decides when the cell is empty.
   template?: string

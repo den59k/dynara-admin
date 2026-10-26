@@ -116,6 +116,55 @@ describe("field column with a template", () => {
   })
 })
 
+// `labels` maps a stored value to the text shown, as `colors` maps it to a
+// color: `.data()` returns the code, the column decides how it reads.
+describe("column labels", () => {
+  it("shows the label of a value in a plain column", () => {
+    expect(formatValue("single", { labels: { single: "Разовое" } })).toBe("Разовое")
+  })
+
+  it("shows a value without a label as it is", () => {
+    expect(formatValue("other", { labels: { single: "Разовое" } })).toBe("other")
+  })
+
+  it("matches non-string values by their text", () => {
+    expect(formatValue(2, { labels: { "2": "Средняя" } })).toBe("Средняя")
+  })
+
+  it("doesn't take what every object inherits for a label or a color", () => {
+    expect(formatValue("constructor", { labels: { paid: "Оплачен" } })).toBe("constructor")
+    expect(badgeColor("toString", { colors: { paid: "green" } })).toBe("var(--text-secondary-color)")
+  })
+
+  const badge = (data: any[], extra: object = {}) => mount(VTable as any, {
+    props: {
+      data,
+      columns: [{
+        title: "Status", field: "status", type: "badge" as const,
+        labels: { paid: "Оплачен", pending: "Ждёт оплаты" },
+        colors: { paid: "green" },
+        ...extra,
+      }],
+    },
+  })
+
+  it("labels a badge, its color still keyed by the value", () => {
+    const pill = badge([{ status: "paid" }]).find(".v-table__badge")
+    expect(pill.text()).toBe("Оплачен")
+    expect(pill.attributes("style")).toContain("#2ecc71")
+  })
+
+  it("labels each pill of an array value", () => {
+    const pills = badge([{ status: ["paid", "pending", "new"] }]).findAll(".v-table__badge")
+    expect(pills.map((p) => p.text())).toEqual(["Оплачен", "Ждёт оплаты", "new"])
+  })
+
+  it("gives way to a template on the same column", () => {
+    const cell = badge([{ status: "paid" }], { type: undefined, template: "[{status}]" }).find(".v-table__text")
+    expect(cell.text()).toBe("[paid]")
+  })
+})
+
 describe("badgeColor", () => {
   it("resolves a named color to its hex", () => {
     expect(badgeColor("admin", { colors: { admin: "red" } })).toBe("#DE3D5D")

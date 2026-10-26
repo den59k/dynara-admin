@@ -36,7 +36,18 @@ export type FormatColumn = {
   format?: "date" | "datetime"
   currency?: string
   colors?: Record<string, string>
+  labels?: Record<string, string>
 }
+
+// A value's entry in a column's `colors` / `labels`, by its text. Own keys only:
+// a value such as "constructor" must not find what every object inherits.
+const entryOf = (map: Record<string, string> | undefined, value: any): string | undefined => {
+  const key = String(value)
+  return map && Object.hasOwn(map, key) ? map[key] : undefined
+}
+
+// The text a value reads as: its label, or the value itself.
+export const labelOf = (value: any, col: FormatColumn): string => entryOf(col.labels, value) ?? String(value)
 
 // Named badge colors → hex; an unknown name is used verbatim as a CSS color, so
 // callers can also pass `#rrggbb` directly.
@@ -51,7 +62,7 @@ export const resolveColor = (name: string): string => BADGE_COLORS[name] ?? name
 
 // The color a badge value resolves to (or the neutral default).
 export const badgeColor = (value: any, col: FormatColumn): string => {
-  const name = col.colors?.[String(value)]
+  const name = entryOf(col.colors, value)
   if (!name) return 'var(--text-secondary-color)'
   return resolveColor(name)
 }
@@ -67,6 +78,9 @@ export const formatValue = (value: any, col: FormatColumn): string => {
   if (value && typeof value === 'object' && typeof (value as any).src === 'string') {
     return fileNameOf(value)
   }
+  // A labelled value reads as its label, whatever the column's type.
+  const label = entryOf(col.labels, value)
+  if (label !== undefined) return label
   if (col.type === 'date') {
     const date = value instanceof Date ? value : new Date(typeof value === 'number' ? value : String(value))
     if (isNaN(date.getTime())) return String(value)

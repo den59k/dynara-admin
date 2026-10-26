@@ -191,6 +191,16 @@ A field column's `type` hint renders the value as more than text (an empty value
 | `image` | — | A small thumbnail from the value |
 | `money` | `currency?: string` | A number in the panel's `locale`, with the currency sign when set |
 
+**`labels`** maps a stored value to the text shown, the way `colors` maps it to a color — so `.data()` returns the code, and the wording lives next to the colors keyed by the same codes. It works on any field column; a value without a label shows as is, and each element of an array value is labelled on its own:
+
+```typescript
+{
+  title: "Status", field: "status", type: "badge",
+  labels: { paid: "Paid", pending: "Awaiting payment" },
+  colors: { paid: "green", pending: "yellow" },
+}
+```
+
 A **template** says exactly how a value reads. Dates, month names, numbers and currency follow the panel's `locale` and `tz`:
 
 | To show | Write |

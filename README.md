@@ -490,6 +490,23 @@ A field column can carry a `type` hint so the value renders as more than raw tex
 
 `date` and `money` follow the panel's `locale` and `tz`.
 
+#### Labels
+
+`labels` maps a stored value to the text the column shows, the way `colors` maps
+it to a color. `.data()` returns the code — the server sorts and filters by it,
+and the wording lives in one place, next to the colors keyed by the same codes.
+It works on any field column, not only badges; a value without a label shows as
+is, and each element of an array value is labelled on its own.
+
+```typescript
+{
+  title: "Status", field: "status", type: "badge",
+  labels: { paid: "Paid", pending: "Awaiting payment", refunded: "Refunded" },
+  colors: { paid: "green", pending: "yellow", refunded: "blue" },
+},
+{ title: "Tariff", field: "tariff", labels: { deposit: "Deposit", single: "One-off" } },
+```
+
 #### Templates
 
 A template is compiled once and rendered per row by
@@ -505,7 +522,7 @@ currency follow the panel's `locale` and `tz`.
 | A dash for an empty value | `{phone ?? "—"}` |
 | A list | `{join(tags, ", ")}`, or per element `{join(items, "{title} × {qty}")}` |
 | Long text, cut | `{truncate(body, 80)}` |
-| A status | `type: "badge"` with `colors` |
+| A status or another code | `type: "badge"` with `colors` and [`labels`](#labels) |
 
 Date tokens: `YYYY`, `MMMM` / `MMM` (month name, long / short), `MM`, `DD`, `D`
 (no leading zero), `HH`, `mm`, `ss`. A third argument names another zone:

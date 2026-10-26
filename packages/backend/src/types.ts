@@ -469,6 +469,9 @@ export type FieldColumn<T> = ColumnBase & {
   format?: "date" | "datetime"
   currency?: string
   colors?: Record<string, string>
+  // Text shown for a value, keyed like `colors`: `.data()` returns the code, the
+  // column says how it reads. A value without one shows as is.
+  labels?: Record<string, string>
   // Shown instead of the value, as in a template column; `field` stays the sort
   // key and decides when the cell is empty.
   template?: string
