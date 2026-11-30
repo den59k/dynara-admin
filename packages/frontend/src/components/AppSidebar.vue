@@ -5,11 +5,16 @@
     <button class="app-topbar__menu" :aria-label="t('sidebar.menu')" @click="drawerOpen = true">
       <VIcon icon="menu" />
     </button>
-    <span class="app-topbar__title">{{ title }}</span>
+    <!-- The panel's name leads home, here and at the head of the sidebar. -->
+    <RouterLink class="app-topbar__title" to="/">{{ title }}</RouterLink>
   </header>
   <div v-if="drawerOpen" class="app-sidebar__scrim" @click="drawerOpen = false"></div>
   <aside class="app-sidebar" :class="{ open: drawerOpen }">
-    <h3>{{ title }}</h3>
+    <h3><RouterLink to="/">{{ title }}</RouterLink></h3>
+    <RouterLink v-if="dashboardHome" to="/">
+      <VIcon icon="home" />
+      {{ t('sidebar.home') }}
+    </RouterLink>
     <RouterLink v-for="page in sections.ungrouped" :key="page.path" :to="pageTo(page)">
       <VIcon v-if="page.icon" :icon="page.icon" />
       {{ page.title }}
@@ -39,6 +44,11 @@ import VIcon from './VIcon.vue';
 import { t } from '../i18n';
 
 const title = PANEL_TITLE
+
+// A dashboard on "/" belongs to no page, so the page list has no entry for it.
+// It gets one here, first. A page configured as "/" is already in the list, and
+// the bare welcome placeholder is not worth a menu entry. Same flag as router.ts.
+const dashboardHome = !!(window as any).__DYNARA_DASHBOARD__
 
 const { data, error } = useRequest(dataApi.getPages)
 
@@ -106,6 +116,11 @@ const logout = () => {
     font-size: 15px
     font-weight: 650
     letter-spacing: -0.01em
+
+    // A link to the home page that still reads as the panel's name.
+    &>a, &>a:hover
+      color: inherit
+      text-decoration: none
 
   &>a, &>button
     text-decoration: none
@@ -190,10 +205,12 @@ const logout = () => {
       width: 20px
       height: 20px
 
-  .app-topbar__title
+  .app-topbar__title, .app-topbar__title:hover
     font-size: 15px
     font-weight: 650
     letter-spacing: -0.01em
+    color: var(--text-color)
+    text-decoration: none
 
   .app-sidebar__scrim
     display: block

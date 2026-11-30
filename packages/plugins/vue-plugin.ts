@@ -239,6 +239,12 @@ function plugin(options?: VuePluginOptions): BunPlugin {
           code = `import { render } from "${normalizePath(args.path)}?type=template";\n` + code;
           code += '\nscript.render = render;\n';
         }
+
+        // Scoped CSS is written against [data-v-…]; the runtime puts that attribute on the
+        // component's elements only from its __scopeId. Without it no scoped rule ever matches.
+        if (descriptor.styles.some((s) => s.scoped)) {
+          code += `\nscript.__scopeId = ${JSON.stringify(id)};\n`;
+        }
         
         if (descriptor.styles.length > 0) {
           code = `import "${normalizePath(args.path)}?type=style";\n` + code;
