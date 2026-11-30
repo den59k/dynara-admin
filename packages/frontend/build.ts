@@ -1,13 +1,19 @@
 import vuePlugin from "../plugins/vue-plugin.ts"
 import svgPlugin from "../plugins/svg-plugin.ts"
 import { rm, cp, mkdir, readdir } from "node:fs/promises"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { rollup } from "rollup"
 import { dts } from "rollup-plugin-dts"
 import { Glob } from "bun"
 
 const OUT = "./dist"
 const PUBLIC_PATH = "/admin/assets/" // префикс раздачи ./dist; обязан заканчиваться на "/"
+
+// Bun 1.4.3 на Windows ломает рекурсивные rm/mkdir на относительных путях с
+// "./" или "../": rm("./dist") молча ничего не удаляет, rm("../x") кидает
+// EINVAL, mkdir("../x", { recursive }) на существующем каталоге — EEXIST.
+// С абсолютными путями всё работает, поэтому пути идут через resolve().
+const rmTree = (path: string) => rm(resolve(path), { recursive: true, force: true })
 
 // Общий define для всех сборок.
 const define = {
@@ -77,7 +83,7 @@ const VENDORS = [
 }>
 
 // Чистим прошлую сборку.
-await rm(OUT, { recursive: true, force: true })
+await rmTree(OUT)
 
 // 1) Вендорные бандлы.
 for (const v of VENDORS) {
@@ -127,12 +133,12 @@ await Bun.write(htmlPath, html)
 //    Удаляем содержимое, а не сам каталог: на Windows каталог бывает занят
 //    (dev-сервер под `bun --watch` держит его открытым) и rm падает с EBUSY.
 async function replaceDir(dest: string) {
-  // recursive:true всё равно кидает EEXIST на Windows в текущем Bun.
-  await mkdir(dest, { recursive: true }).catch(() => {})
-  for (const entry of await readdir(dest)) {
-    await rm(join(dest, entry), { recursive: true, force: true })
+  const dir = resolve(dest)
+  await mkdir(dir, { recursive: true })
+  for (const entry of await readdir(dir)) {
+    await rmTree(join(dir, entry))
   }
-  await cp(OUT, dest, { recursive: true })
+  await cp(OUT, dir, { recursive: true })
 }
 
 await replaceDir("../backend/dist/frontend")
@@ -163,6 +169,6 @@ await bundle.write({ file: "../backend/dist/types/ui.d.ts", format: "es" })
 await bundle.close()
 
 // 4. убираем за собой
-await rm("./.dts-tmp", { recursive: true, force: true })
+await rmTree("./.dts-tmp")
 
 console.info("Build types complete →", input, "→ ../backend/dist/types/ui.d.ts")
